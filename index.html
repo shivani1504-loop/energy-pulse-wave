@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energy Pulse Wave — CodeShri</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@200;400;700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --c1:#00d4ff;--c2:#00aaff;--c3:#0077ff;
+    --bg:#030a14;
+  }
+  body{
+    background:var(--bg);
+    min-height:100vh;
+    overflow:hidden;
+    font-family:'Exo 2',sans-serif;
+    cursor:crosshair;
+  }
+
+  /* ── Canvases ── */
+  #bg-canvas,#wave-canvas,#particle-canvas{
+    position:fixed;inset:0;
+  }
+  #bg-canvas{z-index:0}
+  #wave-canvas{z-index:1;pointer-events:none}
+  #particle-canvas{z-index:2;pointer-events:none}
+
+  /* ── UI Layer ── */
+  .ui{
+    position:relative;z-index:10;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    min-height:100vh;
+    padding:20px;gap:0;
+  }
+
+  /* ── Top Bar ── */
+  .top-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    width:100%;max-width:720px;margin-bottom:14px;
+  }
+  .badge{
+    font-size:10px;letter-spacing:4px;
+    color:rgba(0,220,255,0.55);
+    text-transform:uppercase;
+    border:1px solid rgba(0,220,255,0.18);
+    padding:5px 14px;border-radius:2px;
+    background:rgba(0,20,40,0.5);
+  }
+  .live-dot{
+    width:6px;height:6px;border-radius:50%;
+    background:#00ffaa;display:inline-block;
+    margin-right:8px;
+    animation:blink 1s steps(1) infinite;
+  }
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+  /* ── Main Stage ── */
+  .stage{position:relative;text-align:center;padding:16px 0 10px}
+  .pre-label{
+    font-size:11px;font-weight:200;
+    letter-spacing:10px;
+    color:rgba(0,200,255,0.45);
+    text-transform:uppercase;
+    margin-bottom:18px;
+    animation:slideDown .8s ease both;
+  }
+  @keyframes slideDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ── Title chars ── */
+  .char-row{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+  .ch{
+    display:inline-block;
+    font-family:'Orbitron',sans-serif;
+    font-size:clamp(42px,8.5vw,86px);
+    font-weight:900;line-height:1;
+    color:transparent;
+    background:linear-gradient(160deg,#fff 0%,#7ef9ff 35%,#00b4d8 70%,#0077b6 100%);
+    -webkit-background-clip:text;background-clip:text;
+    transition:transform .15s,filter .15s;
+    cursor:default;user-select:none;
+  }
+  .ch:hover{transform:scale(1.18) translateY(-5px)!important;filter:brightness(1.5)!important}
+  .ch.hit{animation:charHit .5s ease}
+  @keyframes charHit{
+    0%{transform:scale(1) translateY(0)}
+    30%{transform:scale(1.22) translateY(-8px)}
+    100%{transform:scale(1) translateY(0)}
+  }
+
+  .subtitle{
+    font-family:'Exo 2',sans-serif;
+    font-size:clamp(13px,2.5vw,22px);
+    font-weight:200;letter-spacing:9px;
+    color:rgba(0,220,255,0.55);
+    text-transform:uppercase;
+    margin-top:8px;
+  }
+  .underbar{
+    height:2px;margin-top:14px;
+    background:linear-gradient(90deg,transparent,var(--c1) 20%,#fff 50%,var(--c1) 80%,transparent);
+    position:relative;
+    animation:expandBar 1.2s cubic-bezier(.22,1,.36,1) both .5s;
+    transform-origin:center;
+  }
+  @keyframes expandBar{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  .underbar::after{
+    content:'';position:absolute;inset:-3px;
+    background:inherit;filter:blur(8px);opacity:.6;
+    animation:glowPulse 2s ease-in-out infinite;
+  }
+  @keyframes glowPulse{0%,100%{opacity:.3}50%{opacity:.9}}
+
+  /* ── Controls ── */
+  .ctrl-row{
+    display:flex;gap:8px;margin-top:22px;
+    flex-wrap:wrap;justify-content:center;
+  }
+  .ctrl-btn{
+    background:rgba(0,10,25,0.6);
+    border:1px solid rgba(0,200,255,0.22);
+    border-radius:3px;
+    padding:8px 18px;
+    font-family:'Exo 2',sans-serif;
+    font-size:11px;letter-spacing:3px;
+    text-transform:uppercase;
+    color:rgba(0,200,255,0.55);
+    cursor:pointer;
+    transition:all .2s;
+    position:relative;overflow:hidden;
+  }
+  .ctrl-btn::before{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(135deg,rgba(0,200,255,0.14),transparent);
+    opacity:0;transition:opacity .2s;
+  }
+  .ctrl-btn:hover,.ctrl-btn.on{
+    border-color:rgba(0,200,255,0.75);
+    color:#00d4ff;
+  }
+  .ctrl-btn:hover::before,.ctrl-btn.on::before{opacity:1}
+  .ctrl-btn.burst-btn{
+    border-color:rgba(255,80,0,0.5);
+    color:rgba(255,140,0,0.75);
+  }
+  .ctrl-btn.burst-btn:hover{
+    border-color:#ff8800;color:#ffaa00;
+  }
+
+  /* ── Stats Grid ── */
+  .stats-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+    width:100%;max-width:720px;
+    margin-top:20px;
+  }
+  .stat{
+    background:rgba(0,200,255,0.04);
+    border:1px solid rgba(0,200,255,0.12);
+    border-radius:4px;padding:10px 8px;
+    text-align:center;position:relative;
+    overflow:hidden;
+    transition:border-color .3s,background .3s;
+  }
+  .stat:hover{
+    border-color:rgba(0,200,255,0.45);
+    background:rgba(0,200,255,0.08);
+  }
+  .stat-num{
+    font-family:'Orbitron',sans-serif;
+    font-size:20px;font-weight:700;
+    color:#00d4ff;display:block;
+    text-shadow:0 0 18px rgba(0,212,255,0.55);
+    transition:color .3s;
+  }
+  .stat-lbl{
+    font-size:10px;letter-spacing:3px;
+    color:rgba(0,200,255,0.4);
+    text-transform:uppercase;
+    margin-top:3px;display:block;
+  }
+  .cdeco{position:absolute;width:10px;height:10px;border-color:rgba(0,200,255,0.3);border-style:solid}
+  .tl{top:3px;left:3px;border-width:1px 0 0 1px}
+  .tr{top:3px;right:3px;border-width:1px 1px 0 0}
+  .bl{bottom:3px;left:3px;border-width:0 0 1px 1px}
+  .br{bottom:3px;right:3px;border-width:0 1px 1px 0}
+
+  /* ── Waveform bar ── */
+  .wfbar{
+    width:100%;max-width:720px;height:54px;
+    margin-top:14px;
+    border:1px solid rgba(0,200,255,0.1);
+    border-radius:4px;overflow:hidden;
+    background:rgba(0,0,0,0.35);
+    position:relative;
+  }
+  #wf-canvas{width:100%;height:100%;display:block}
+  .wf-label{
+    position:absolute;top:4px;left:10px;
+    font-size:9px;letter-spacing:3px;
+    color:rgba(0,200,255,0.3);text-transform:uppercase;
+  }
+
+  /* ── Sliders Row ── */
+  .sliders-row{
+    display:flex;align-items:center;gap:16px;
+    margin-top:14px;width:100%;max-width:720px;
+    flex-wrap:wrap;justify-content:center;
+  }
+  .sl-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}
+  .sl-wrap label{
+    font-size:10px;letter-spacing:3px;
+    color:rgba(0,200,255,0.4);text-transform:uppercase;
+    white-space:nowrap;min-width:60px;
+  }
+  input[type=range]{
+    flex:1;height:3px;
+    accent-color:#00d4ff;cursor:pointer;
+  }
+  .sl-val{
+    font-family:'Orbitron',sans-serif;
+    font-size:12px;color:#00d4ff;min-width:24px;text-align:right;
+  }
+
+  /* ── Bottom info ── */
+  .bottom-info{
+    display:flex;align-items:center;gap:20px;
+    margin-top:12px;
+    font-size:10px;letter-spacing:3px;
+    color:rgba(0,200,255,0.3);text-transform:uppercase;
+  }
+
+  /* ── Tooltip ── */
+  #tooltip{
+    position:fixed;pointer-events:none;
+    background:rgba(0,10,30,0.85);
+    border:1px solid rgba(0,200,255,0.35);
+    border-radius:3px;padding:5px 12px;
+    font-family:'Orbitron',sans-serif;
+    font-size:10px;letter-spacing:2px;
+    color:#00d4ff;z-index:99;
+    opacity:0;transition:opacity .2s;
+    white-space:nowrap;
+  }
+
+  /* ── Ripple ring on click ── */
+  .ripple{
+    position:fixed;border-radius:50%;
+    border:2px solid rgba(0,200,255,0.7);
+    pointer-events:none;z-index:50;
+    animation:rippleOut .7s ease forwards;
+  }
+  @keyframes rippleOut{
+    0%{width:0;height:0;opacity:1}
+    100%{width:120px;height:120px;opacity:0}
+  }
+
+  /* Responsive */
+  @media(max-width:540px){
+    .stats-grid{grid-template-columns:repeat(2,1fr)}
+    .sliders-row{gap:10px}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<canvas id="wave-canvas"></canvas>
+<canvas id="particle-canvas"></canvas>
+<div id="tooltip"></div>
+
+<div class="ui">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="badge"><span class="live-dot"></span>System Online</div>
+    <div class="badge" id="mode-badge">Mode: Wave</div>
+    <div class="badge" id="fps-badge">60 FPS</div>
+  </div>
+
+  <!-- Main Stage -->
+  <div class="stage">
+    <div class="pre-label">Electromagnetic &middot; Field &middot; Interface</div>
+    <div class="char-row" id="row1"></div>
+    <div class="subtitle" id="subtitle">PULSE &nbsp;&middot;&nbsp; WAVE</div>
+    <div class="underbar" id="underbar"></div>
+
+    <!-- Mode Buttons -->
+    <div class="ctrl-row">
+      <button class="ctrl-btn on"     onclick="setMode('wave')">Wave</button>
+      <button class="ctrl-btn"        onclick="setMode('plasma')">Plasma</button>
+      <button class="ctrl-btn"        onclick="setMode('lightning')">Lightning</button>
+      <button class="ctrl-btn"        onclick="setMode('vortex')">Vortex</button>
+      <button class="ctrl-btn"        onclick="setMode('aurora')">Aurora</button>
+      <button class="ctrl-btn"        onclick="setMode('neon')">Neon</button>
+      <button class="ctrl-btn burst-btn" onclick="triggerBurst()">&#9889; Burst!</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat">
+      <div class="cdeco tl"></div><div class="cdeco br"></div>
+      <span class="stat-num" id="sv0">0.0</span>
+      <span class="stat-lbl">GHz Freq</span>
+    </div>
+    <div class="stat">
+      <div class="cdeco tl"></div><div class="cdeco br"></div>
+      <span class="stat-num" id="sv1">0</span>
+      <span class="stat-lbl">Particles</span>
+    </div>
+    <div class="stat">
+      <div class="cdeco tl"></div><div class="cdeco br"></div>
+      <span class="stat-num" id="sv2">0</span>
+      <span class="stat-lbl">Voltage kV</span>
+    </div>
+    <div class="stat">
+      <div class="cdeco tl"></div><div class="cdeco br"></div>
+      <span class="stat-num" id="sv3">0.00</span>
+      <span class="stat-lbl">Amplitude</span>
+    </div>
+  </div>
+
+  <!-- Waveform visualizer -->
+  <div class="wfbar">
+    <span class="wf-label">Live Waveform</span>
+    <canvas id="wf-canvas"></canvas>
+  </div>
+
+  <!-- Sliders -->
+  <div class="sliders-row">
+    <div class="sl-wrap">
+      <label>Speed</label>
+      <input type="range" min="1" max="10" value="4" step="1" id="sl-speed" oninput="onSlider('speed',this.value)">
+      <span class="sl-val" id="vl-speed">4</span>
+    </div>
+    <div class="sl-wrap">
+      <label>Intensity</label>
+      <input type="range" min="1" max="10" value="6" step="1" id="sl-int" oninput="onSlider('intensity',this.value)">
+      <span class="sl-val" id="vl-int">6</span>
+    </div>
+    <div class="sl-wrap">
+      <label>Waves</label>
+      <input type="range" min="1" max="8" value="3" step="1" id="sl-waves" oninput="onSlider('waves',this.value)">
+      <span class="sl-val" id="vl-waves">3</span>
+    </div>
+    <div class="sl-wrap">
+      <label>Particles</label>
+      <input type="range" min="10" max="200" value="60" step="10" id="sl-parts" oninput="onSlider('parts',this.value)">
+      <span class="sl-val" id="vl-parts">60</span>
+    </div>
+  </div>
+
+  <div class="bottom-info">
+    <span>Click anywhere &rarr; Burst</span>
+    <span>&bull;</span>
+    <span>Hover letters &rarr; React</span>
+    <span>&bull;</span>
+    <span>Mouse trail &rarr; Particles</span>
+  </div>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   SETUP
+═══════════════════════════════════════════ */
+const bgC  = document.getElementById('bg-canvas');
+const wC   = document.getElementById('wave-canvas');
+const pC   = document.getElementById('particle-canvas');
+const wfC  = document.getElementById('wf-canvas');
+const bgX  = bgC.getContext('2d');
+const wX   = wC.getContext('2d');
+const pX   = pC.getContext('2d');
+const wfX  = wfC.getContext('2d');
+const tip  = document.getElementById('tooltip');
+
+let W, H, t = 0;
+let mode    = 'wave';
+let speed   = 4;
+let intensity = 6;
+let waveCount = 3;
+let maxParts  = 60;
+let particles = [];
+let fpsFrames = 0, fpsLast = performance.now(), fps = 60;
+
+/* ── Mode definitions ── */
+const MODES = {
+  wave:      { c:['#00d4ff','#0099ff','#005fff'], label:'Wave',      bg:'#030a14', bg2:[0,80,140]  },
+  plasma:    { c:['#cc44ff','#ff33aa','#8833ff'], label:'Plasma',    bg:'#0a0314', bg2:[100,0,180] },
+  lightning: { c:['#ffee00','#ff9900','#ffffff'], label:'Lightning', bg:'#09080000',bg2:[80,60,0]  },
+  vortex:    { c:['#00ffcc','#00ff77','#00ccff'], label:'Vortex',    bg:'#001008', bg2:[0,80,50]   },
+  aurora:    { c:['#ff00cc','#00ffdd','#4466ff'], label:'Aurora',    bg:'#040814', bg2:[40,0,90]   },
+  neon:      { c:['#ff0066','#ff6600','#ffff00'], label:'Neon',      bg:'#0a0008', bg2:[90,0,40]   },
+};
+
+/* ══ Resize ══ */
+function resize() {
+  W = bgC.width = wC.width = pC.width = innerWidth;
+  H = bgC.height = wC.height = pC.height = innerHeight;
+  wfC.width  = wfC.parentElement.offsetWidth || 720;
+  wfC.height = 54;
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* ══ Build letter spans ══ */
+const WORD = 'ENERGY';
+const row1 = document.getElementById('row1');
+WORD.split('').forEach((ch, i) => {
+  const s = document.createElement('span');
+  s.className = 'ch';
+  s.textContent = ch;
+  s.dataset.i = i;
+  row1.appendChild(s);
+});
+function getChars() { return document.querySelectorAll('.ch'); }
+
+/* ═══════════════════════════════════════════
+   PARTICLE CLASS
+═══════════════════════════════════════════ */
+class Particle {
+  constructor(x, y, burst = false) {
+    const m   = MODES[mode];
+    const col = m.c;
+    this.color = col[Math.floor(Math.random() * col.length)];
+    this.x = x !== undefined ? x : Math.random() * W;
+    this.y = y !== undefined ? y : Math.random() * H;
+    const spd = burst
+      ? (3 + Math.random() * 9)
+      : (0.25 + Math.random() * 1.1) * (speed / 4);
+    const ang = Math.random() * Math.PI * 2;
+    this.vx = Math.cos(ang) * spd;
+    this.vy = Math.sin(ang) * spd;
+    this.life  = burst ? 0.95 : (0.35 + Math.random() * 0.65);
+    this.decay = burst ? (0.018 + Math.random() * 0.014) : (0.0025 + Math.random() * 0.0035);
+    this.r     = burst ? (1.5 + Math.random() * 3.5) : (0.7 + Math.random() * 2.2);
+    this.spark = burst || Math.random() < 0.3;
+    this.tail  = [];
+    this.burst = burst;
+  }
+  update() {
+    this.tail.push({ x: this.x, y: this.y });
+    if (this.tail.length > 10) this.tail.shift();
+    /* Vortex gravity */
+    if (mode === 'vortex') {
+      const cx = W / 2, cy = H / 2;
+      const dx = this.x - cx, dy = this.y - cy;
+      const d  = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f  = 50 / d * (speed / 4);
+      this.vx += (-dy / d) * f * 0.012;
+      this.vy += ( dx / d) * f * 0.012;
+      this.vx *= 0.991; this.vy *= 0.991;
+    }
+    /* Lightning jitter */
+    if (mode === 'lightning') {
+      this.vx += (Math.random() - 0.5) * 0.4;
+      this.vy += (Math.random() - 0.5) * 0.4;
+    }
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life -= this.decay;
+    return this.life > 0 && this.x > -20 && this.x < W + 20 && this.y > -20 && this.y < H + 20;
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.life * 0.88);
+    if (this.spark && this.tail.length > 1) {
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth   = this.r * 0.75;
+      ctx.lineCap     = 'round';
+      ctx.shadowBlur  = 12; ctx.shadowColor = this.color;
+      ctx.beginPath();
+      this.tail.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.lineTo(this.x, this.y);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle  = this.color;
+      ctx.shadowBlur = 16; ctx.shadowColor = this.color;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/* ═══════════════════════════════════════════
+   DRAW BACKGROUND
+═══════════════════════════════════════════ */
+function drawBG() {
+  const m = MODES[mode];
+  bgX.fillStyle = m.bg;
+  bgX.fillRect(0, 0, W, H);
+
+  /* Grid */
+  bgX.strokeStyle = 'rgba(0,200,255,0.03)';
+  bgX.lineWidth   = 0.5;
+  const gs = 50;
+  bgX.beginPath();
+  for (let x = 0; x < W; x += gs) { bgX.moveTo(x, 0); bgX.lineTo(x, H); }
+  for (let y = 0; y < H; y += gs) { bgX.moveTo(0, y); bgX.lineTo(W, y); }
+  bgX.stroke();
+
+  /* Center radial */
+  const [r, g, b] = m.bg2;
+  const gr = bgX.createRadialGradient(W/2, H/2, 0, W/2, H/2, W * 0.65);
+  gr.addColorStop(0, `rgba(${r},${g},${b},0.1)`);
+  gr.addColorStop(1, 'transparent');
+  bgX.fillStyle = gr;
+  bgX.fillRect(0, 0, W, H);
+}
+
+/* ═══════════════════════════════════════════
+   DRAW WAVES
+═══════════════════════════════════════════ */
+function drawWaves() {
+  wX.clearRect(0, 0, W, H);
+  const m   = MODES[mode];
+  const cols = m.c;
+  const amp  = 28 + intensity * 9;
+  const spd  = speed * 0.014;
+
+  for (let w = 0; w < waveCount; w++) {
+    const phase = t * spd + w * (Math.PI * 2 / waveCount);
+    const yBase = H * 0.36 + w * 16;
+    const freq  = 0.005 + w * 0.002;
+    const alpha = 0.38 - w * 0.045;
+
+    wX.beginPath();
+    for (let x = 0; x <= W; x += 3) {
+      let y = yBase;
+      if      (mode === 'vortex')    y += Math.sin(x * freq + phase) * amp * Math.cos(x * 0.0018 + t * 0.012);
+      else if (mode === 'lightning') y += Math.sin(x * freq + phase) * amp + (Math.random() - 0.5) * intensity * 2;
+      else if (mode === 'aurora')    y += Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 2.8 + phase * 1.4) * amp * 0.45;
+      else if (mode === 'neon')      y += Math.sin(x * freq + phase) * amp * Math.abs(Math.sin(t * 0.03 + w));
+      else if (mode === 'plasma')    y += Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 3 - phase) * amp * 0.3;
+      else                           y += Math.sin(x * freq + phase) * amp;
+      x === 0 ? wX.moveTo(x, y) : wX.lineTo(x, y);
+    }
+    wX.strokeStyle = cols[w % cols.length];
+    wX.lineWidth   = mode === 'lightning' ? 1.5 : 2;
+    wX.globalAlpha = alpha;
+    wX.shadowBlur  = mode === 'plasma' ? 22 : mode === 'neon' ? 18 : 12;
+    wX.shadowColor = cols[w % cols.length];
+    wX.stroke();
+
+    /* Fill under wave */
+    wX.lineTo(W, H * 0.75);
+    wX.lineTo(0, H * 0.75);
+    wX.closePath();
+    wX.fillStyle   = cols[w % cols.length];
+    wX.globalAlpha = alpha * 0.22;
+    wX.fill();
+    wX.shadowBlur  = 0;
+    wX.globalAlpha = 1;
+  }
+
+  /* Mode-specific extras */
+  if (mode === 'plasma') {
+    for (let i = 0; i < 5; i++) {
+      const cx = W * (0.15 + i * 0.18);
+      const cy = H * 0.36 + Math.sin(t * 0.025 + i) * 70;
+      const gr = wX.createRadialGradient(cx, cy, 0, cx, cy, 60 + intensity * 5);
+      gr.addColorStop(0, 'rgba(180,40,255,0.18)');
+      gr.addColorStop(1, 'transparent');
+      wX.fillStyle = gr;
+      wX.beginPath(); wX.arc(cx, cy, 60 + intensity * 5, 0, Math.PI * 2); wX.fill();
+    }
+  }
+  if (mode === 'aurora') {
+    for (let l = 0; l < 4; l++) {
+      wX.beginPath();
+      for (let x = 0; x <= W; x += 4) {
+        const y = H * (0.15 + l * 0.07)
+          + Math.sin(x * 0.0035 + t * 0.018 + l * 2.2) * 130
+          + Math.sin(x * 0.009  + t * 0.013) * 45;
+        x === 0 ? wX.moveTo(x, y) : wX.lineTo(x, y);
+      }
+      wX.strokeStyle = cols[l % cols.length];
+      wX.lineWidth   = 3; wX.globalAlpha = 0.18;
+      wX.shadowBlur  = 32; wX.shadowColor = cols[l % cols.length];
+      wX.stroke();
+      wX.shadowBlur  = 0; wX.globalAlpha = 1;
+    }
+  }
+  if (mode === 'neon') {
+    /* Scanline flicker */
+    const scanY = (t * speed * 2) % H;
+    wX.fillStyle   = 'rgba(255,0,100,0.03)';
+    wX.fillRect(0, scanY, W, 2);
+    wX.fillStyle   = 'rgba(255,200,0,0.04)';
+    wX.fillRect(0, (scanY + 100) % H, W, 1);
+  }
+  if (mode === 'lightning') {
+    /* Extra jagged bolt */
+    if (Math.random() < 0.15) {
+      const sx = Math.random() * W;
+      wX.beginPath(); wX.moveTo(sx, 0);
+      let cy2 = 0, cx2 = sx;
+      while (cy2 < H * 0.5) {
+        cx2 += (Math.random() - 0.5) * 80;
+        cy2 += 20 + Math.random() * 30;
+        wX.lineTo(cx2, cy2);
+      }
+      wX.strokeStyle = '#ffffff'; wX.lineWidth = 1.5;
+      wX.globalAlpha = 0.55;
+      wX.shadowBlur  = 20; wX.shadowColor = '#ffee00';
+      wX.stroke();
+      wX.shadowBlur  = 0; wX.globalAlpha = 1;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════
+   DRAW WAVEFORM BAR
+═══════════════════════════════════════════ */
+function drawWaveform() {
+  const W2 = wfC.width, H2 = wfC.height, mid = H2 / 2;
+  const col = MODES[mode].c[0];
+  wfX.clearRect(0, 0, W2, H2);
+  wfX.fillStyle = 'rgba(0,0,0,0.35)';
+  wfX.fillRect(0, 0, W2, H2);
+
+  /* Center line */
+  wfX.beginPath(); wfX.moveTo(0, mid); wfX.lineTo(W2, mid);
+  wfX.strokeStyle = 'rgba(0,200,255,0.1)'; wfX.lineWidth = 0.5; wfX.stroke();
+
+  /* Waveform line */
+  wfX.beginPath();
+  for (let x = 0; x < W2; x++) {
+    const v = Math.sin(x * 0.06 + t * 0.18) * Math.sin(x * 0.018 - t * 0.09) * (H2 * 0.4) * intensity / 10;
+    x === 0 ? wfX.moveTo(x, mid + v) : wfX.lineTo(x, mid + v);
+  }
+  wfX.strokeStyle = col; wfX.lineWidth = 1.5;
+  wfX.shadowBlur  = 8; wfX.shadowColor = col;
+  wfX.stroke(); wfX.shadowBlur = 0;
+
+  /* Second harmonic */
+  wfX.beginPath();
+  for (let x = 0; x < W2; x++) {
+    const v = Math.sin(x * 0.12 + t * 0.25) * (H2 * 0.15) * intensity / 10;
+    x === 0 ? wfX.moveTo(x, mid + v) : wfX.lineTo(x, mid + v);
+  }
+  wfX.strokeStyle = col; wfX.lineWidth = 0.6;
+  wfX.globalAlpha = 0.4; wfX.stroke(); wfX.globalAlpha = 1;
+}
+
+/* ═══════════════════════════════════════════
+   PARTICLE WEB CONNECTIONS
+═══════════════════════════════════════════ */
+function drawConnections() {
+  const maxDist = 80;
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const d  = Math.sqrt(dx * dx + dy * dy);
+      if (d < maxDist) {
+        pX.save();
+        pX.globalAlpha = (1 - d / maxDist) * 0.12;
+        pX.strokeStyle = particles[i].color;
+        pX.lineWidth   = 0.5;
+        pX.beginPath();
+        pX.moveTo(particles[i].x, particles[i].y);
+        pX.lineTo(particles[j].x, particles[j].y);
+        pX.stroke();
+        pX.restore();
+      }
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════
+   CHAR WAVE FLOAT
+═══════════════════════════════════════════ */
+function animChars() {
+  const chars = getChars();
+  chars.forEach((c, i) => {
+    const phase = t * 0.07 - i * 0.45;
+    const ty = Math.sin(phase) * 6;
+    const sc = 1 + Math.sin(phase + 1) * 0.035;
+    const br = 0.82 + Math.abs(Math.sin(phase)) * 0.28;
+    c.style.transform = `translateY(${ty.toFixed(2)}px) scale(${sc.toFixed(3)})`;
+    c.style.filter    = `brightness(${br.toFixed(2)})`;
+  });
+}
+
+/* ═══════════════════════════════════════════
+   STATS UPDATE
+═══════════════════════════════════════════ */
+let statTick = 0;
+function updateStats() {
+  statTick++;
+  if (statTick % 30 !== 0) return;
+  const freq = (2 + Math.sin(t * 0.04) * 1.8 + speed * 0.38).toFixed(1);
+  const volt = Math.round(280 + intensity * 32 + Math.sin(t * 0.02) * 50);
+  const amp2 = (0.45 + intensity * 0.075 + Math.sin(t * 0.065) * 0.18).toFixed(2);
+  document.getElementById('sv0').textContent = freq;
+  document.getElementById('sv1').textContent = particles.length;
+  document.getElementById('sv2').textContent = volt;
+  document.getElementById('sv3').textContent = amp2;
+}
+
+/* ═══════════════════════════════════════════
+   FPS COUNTER
+═══════════════════════════════════════════ */
+function trackFPS() {
+  fpsFrames++;
+  const now = performance.now();
+  if (now - fpsLast > 900) {
+    fps = Math.round(fpsFrames / (now - fpsLast) * 1000);
+    document.getElementById('fps-badge').textContent = fps + ' FPS';
+    fpsFrames = 0; fpsLast = now;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SPAWN / MAINTAIN PARTICLES
+═══════════════════════════════════════════ */
+function maintainParticles() {
+  while (particles.length < maxParts) particles.push(new Particle());
+}
+
+/* ═══════════════════════════════════════════
+   BURST EFFECT
+═══════════════════════════════════════════ */
+function triggerBurst(cx, cy) {
+  const x = cx !== undefined ? cx : W / 2;
+  const y = cy !== undefined ? cy : H * 0.35;
+  for (let i = 0; i < 100; i++) particles.push(new Particle(x + (Math.random()-0.5)*180, y + (Math.random()-0.5)*60, true));
+  /* Hit all chars */
+  const chars = getChars();
+  chars.forEach((c, i) => {
+    setTimeout(() => {
+      c.classList.remove('hit');
+      void c.offsetWidth;
+      c.classList.add('hit');
+    }, i * 55);
+  });
+}
+
+/* Ripple on click */
+function spawnRipple(x, y) {
+  const el = document.createElement('div');
+  el.className = 'ripple';
+  el.style.cssText = `left:${x - 60}px;top:${y - 60}px;`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 750);
+}
+
+/* ═══════════════════════════════════════════
+   SET MODE
+═══════════════════════════════════════════ */
+function setMode(m) {
+  mode = m;
+  const info = MODES[m];
+  /* Buttons */
+  document.querySelectorAll('.ctrl-btn:not(.burst-btn)').forEach(b => {
+    b.classList.toggle('on', b.textContent.trim().toLowerCase() === m);
+  });
+  document.getElementById('mode-badge').textContent = 'Mode: ' + info.label;
+  /* Underbar color */
+  const ub = document.getElementById('underbar');
+  ub.style.background = `linear-gradient(90deg,transparent,${info.c[0]} 20%,#fff 50%,${info.c[0]} 80%,transparent)`;
+  /* Char gradient */
+  getChars().forEach(c => {
+    c.style.backgroundImage = `linear-gradient(160deg,#fff 0%,${info.c[0]} 40%,${info.c[1]} 100%)`;
+  });
+  /* Stat color */
+  const sColor = info.c[0];
+  document.querySelectorAll('.stat-num').forEach(el => el.style.color = sColor);
+  /* Clear particles so new color spawns */
+  particles = particles.filter(p => p.burst);
+}
+
+/* ═══════════════════════════════════════════
+   SLIDERS
+═══════════════════════════════════════════ */
+function onSlider(type, val) {
+  const n = +val;
+  if (type === 'speed')     { speed     = n; document.getElementById('vl-speed').textContent = n; }
+  if (type === 'intensity') { intensity = n; document.getElementById('vl-int').textContent   = n; }
+  if (type === 'waves')     { waveCount = n; document.getElementById('vl-waves').textContent = n; }
+  if (type === 'parts')     { maxParts  = n; document.getElementById('vl-parts').textContent = n; }
+}
+
+/* ═══════════════════════════════════════════
+   EVENTS
+═══════════════════════════════════════════ */
+document.addEventListener('click', e => {
+  if (['BUTTON','INPUT','LABEL'].includes(e.target.tagName)) return;
+  triggerBurst(e.clientX, e.clientY);
+  spawnRipple(e.clientX, e.clientY);
+});
+
+let mouseTrail = 0;
+document.addEventListener('mousemove', e => {
+  mouseTrail++;
+  if (mouseTrail % 4 === 0) {
+    particles.push(new Particle(e.clientX, e.clientY, false));
+  }
+  /* Tooltip near chars */
+  const el = e.target;
+  if (el.classList.contains('ch')) {
+    tip.textContent = 'E = mc²  |  ' + el.textContent;
+    tip.style.left  = (e.clientX + 14) + 'px';
+    tip.style.top   = (e.clientY - 30) + 'px';
+    tip.style.opacity = '1';
+  } else {
+    tip.style.opacity = '0';
+  }
+});
+
+/* Keyboard shortcuts */
+document.addEventListener('keydown', e => {
+  const keys = { '1':'wave','2':'plasma','3':'lightning','4':'vortex','5':'aurora','6':'neon' };
+  if (keys[e.key]) setMode(keys[e.key]);
+  if (e.key === ' ') { e.preventDefault(); triggerBurst(); }
+});
+
+/* ═══════════════════════════════════════════
+   MAIN LOOP
+═══════════════════════════════════════════ */
+function loop() {
+  t += 0.55;
+  drawBG();
+  drawWaves();
+
+  pX.clearRect(0, 0, W, H);
+  particles = particles.filter(p => p.update());
+  drawConnections();
+  particles.forEach(p => p.draw(pX));
+
+  maintainParticles();
+  drawWaveform();
+  animChars();
+  updateStats();
+  trackFPS();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
